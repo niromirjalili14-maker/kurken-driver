@@ -1,0 +1,1502 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kukirin G4 Max - Urban Rider</title>
+  <meta name="description" content="Speel Kukirin G4 Max Urban Rider gratis in je browser met 1.000 levels, 5 maps en 11 e-steps tot 1.200 KM/H." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      background-color: #020617;
+    }
+    .font-display {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .hud-glass {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-white">
+  <div id="game-container" class="fixed inset-0 h-full w-full"></div>
+
+  <div id="fatal-error-box" style="display: none;" class="fixed top-4 left-1/2 z-[100] max-w-lg -translate-x-1/2 rounded-2xl border border-red-500 bg-red-950/95 px-4 py-3 text-xs text-red-100 shadow-2xl">
+    <strong class="font-black uppercase">Fout:</strong> <span id="fatal-error-text"></span>
+  </div>
+
+  <!-- Top HUD -->
+  <div class="pointer-events-none fixed top-3 left-3 right-3 z-30 flex flex-wrap items-start justify-between gap-2 sm:top-4 sm:left-4 sm:right-4">
+    <div class="flex flex-col gap-2">
+      <div class="hud-glass flex flex-wrap items-center gap-3 rounded-2xl px-3.5 py-2 shadow-lg">
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-widest text-cyan-300">Snelheid</div>
+          <div class="flex items-baseline gap-1">
+            <span id="hud-speed" class="font-display text-2xl font-bold leading-none text-white sm:text-3xl">0</span>
+            <span class="text-[11px] font-bold text-slate-300">KM/H</span>
+          </div>
+        </div>
+        <div class="mx-0.5 h-7 w-px bg-white/15"></div>
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300">Coins</div>
+          <div id="hud-coins" class="font-display text-lg font-bold leading-none text-amber-300 sm:text-xl">0</div>
+        </div>
+        <div class="mx-0.5 h-7 w-px bg-white/15"></div>
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-widest text-emerald-300">Afstand</div>
+          <div id="hud-dist" class="font-display text-lg font-bold leading-none text-white sm:text-xl">0 m</div>
+        </div>
+        <div class="mx-0.5 h-7 w-px bg-white/15"></div>
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-widest text-fuchsia-300">Level</div>
+          <div id="hud-level" class="font-display text-lg font-bold leading-none text-white sm:text-xl">1 / 1000</div>
+        </div>
+      </div>
+
+      <div class="hud-glass w-64 rounded-xl px-3 py-1.5 shadow-lg sm:w-80">
+        <div class="flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider text-slate-300">
+          <span id="hud-map-name" class="truncate">Zonnige Stad (0/3000m)</span>
+          <span id="hud-level-pct">0%</span>
+        </div>
+        <div class="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+          <div id="hud-level-bar" class="h-full w-0 rounded-full bg-gradient-to-r from-fuchsia-400 via-cyan-400 to-emerald-400 transition-all duration-150"></div>
+        </div>
+        <div class="mt-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+          <span>Turbo Accu</span>
+          <span id="hud-battery-pct">100%</span>
+        </div>
+        <div class="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+          <div id="hud-battery" class="h-full w-full rounded-full bg-cyan-400 transition-all duration-100"></div>
+        </div>
+      </div>
+
+      <div id="combo-badge" class="hud-glass hidden w-fit rounded-xl border-amber-400/50 bg-amber-500/20 px-3 py-1.5 text-sm font-black uppercase tracking-wider text-amber-300 shadow-lg">
+        x1.0 COMBO
+      </div>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-2">
+      <div class="hud-glass hidden rounded-xl px-3 py-2 text-right sm:block">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Score</div>
+        <div id="hud-score" class="font-display text-base font-bold leading-none text-white">0</div>
+      </div>
+      <button id="btn-share-app" type="button" class="hud-glass cursor-pointer rounded-xl px-3 py-2 text-xs font-black uppercase tracking-wider text-cyan-300 shadow-lg transition hover:bg-white/15 active:scale-95" title="Deel link met vrienden">
+        🔗 Deel
+      </button>
+      <button id="btn-open-garage-hud" type="button" class="hud-glass cursor-pointer rounded-xl px-3.5 py-2 text-xs font-black uppercase tracking-wider text-amber-300 shadow-lg transition hover:bg-white/15 active:scale-95">
+        🛠️ Garage (G)
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom Control Bar -->
+  <div class="pointer-events-none fixed bottom-3 left-3 right-3 z-30 flex flex-wrap items-end justify-between gap-2 sm:bottom-4 sm:left-4 sm:right-4">
+    <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <button id="touch-left" type="button" class="hud-glass flex h-12 w-12 items-center justify-center rounded-2xl text-lg font-black transition hover:bg-white/15 active:scale-90 sm:h-14 sm:w-14 sm:text-xl">◀</button>
+      <button id="touch-right" type="button" class="hud-glass flex h-12 w-12 items-center justify-center rounded-2xl text-lg font-black transition hover:bg-white/15 active:scale-90 sm:h-14 sm:w-14 sm:text-xl">▶</button>
+      <button id="touch-wheelie" type="button" class="hud-glass flex h-12 items-center justify-center rounded-2xl border border-amber-400/40 bg-amber-500/20 px-3 text-[11px] font-black uppercase text-amber-200 transition hover:bg-amber-500/30 active:scale-90 sm:h-14 sm:px-4 sm:text-xs">Wheelie</button>
+      <button id="touch-trick" type="button" class="hud-glass flex h-12 items-center justify-center rounded-2xl border border-fuchsia-400/40 bg-fuchsia-500/20 px-3 text-[11px] font-black uppercase text-fuchsia-200 transition hover:bg-fuchsia-500/30 active:scale-90 sm:h-14 sm:px-4 sm:text-xs">Trick</button>
+    </div>
+    <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <button id="touch-brake" type="button" class="hud-glass flex h-12 w-12 items-center justify-center rounded-2xl text-[11px] font-black uppercase text-rose-300 transition hover:bg-white/15 active:scale-90 sm:h-14 sm:w-14 sm:text-xs">Rem</button>
+      <button id="touch-boost" type="button" class="hud-glass flex h-12 items-center justify-center rounded-2xl border border-cyan-400/40 bg-cyan-500/20 px-3 text-[11px] font-black uppercase text-cyan-200 transition hover:bg-cyan-500/30 active:scale-90 sm:h-14 sm:px-4 sm:text-xs">Boost</button>
+      <button id="touch-gas" type="button" class="flex h-12 w-14 items-center justify-center rounded-2xl bg-emerald-500 text-[11px] font-black uppercase text-slate-950 shadow-lg transition hover:bg-emerald-400 active:scale-90 sm:h-14 sm:w-16 sm:text-xs">Gas</button>
+    </div>
+  </div>
+
+  <!-- Start Overlay -->
+  <div id="start-overlay" class="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-sm sm:p-4">
+    <div class="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-white/15 bg-slate-900/95 p-5 text-center shadow-2xl sm:p-7">
+      <div class="inline-block rounded-full bg-orange-500/20 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-orange-300">
+        1.000 Levels • 5 Maps • 11 E-Steps tot 1.200 KM/H
+      </div>
+      <h1 class="mt-2 font-display text-3xl font-bold uppercase tracking-wide text-white sm:text-4xl">
+        KUKIRIN G4 MAX
+      </h1>
+      <p class="mt-1 text-xs text-slate-300">
+        Beheers de weg, ontwijk verkeer en obstakels, trek wheelies (+10 coins) en pak tricks (+15 coins).
+      </p>
+
+      <div class="mt-4 rounded-2xl border border-white/10 bg-slate-950/70 p-3.5 text-left">
+        <div class="text-[11px] font-black uppercase tracking-wider text-cyan-300">Besturing &amp; Controls</div>
+        <div class="mt-2 grid grid-cols-1 gap-1.5 text-xs text-slate-200 sm:grid-cols-2">
+          <div><strong class="text-white">A / D</strong> of <strong class="text-white">← / →</strong>: Sturen</div>
+          <div><strong class="text-white">W / ↑</strong> (Gas) &amp; <strong class="text-white">S / ↓</strong> (Rem)</div>
+          <div><strong class="text-amber-300">E</strong>: Wheelie (+10 Coins)</div>
+          <div><strong class="text-fuchsia-300">Q / F</strong>: Trick (+15 Coins &amp; combo)</div>
+          <div><strong class="text-cyan-300">Shift</strong>: Turbo Boost</div>
+          <div><strong class="text-emerald-300">G</strong>: Pauze &amp; Garage</div>
+        </div>
+      </div>
+
+      <div class="mt-4 rounded-2xl border border-fuchsia-400/25 bg-slate-950/75 p-3.5 text-left">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[11px] font-black uppercase tracking-wider text-fuchsia-300">5 Maps &amp; 1.000 Levels</span>
+          <span id="start-map-preview" class="text-xs font-bold text-cyan-300">Lvl 1 • Zonnige Stad (3000m)</span>
+        </div>
+        <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+          <span>Maps: Zonnige Stad • Neon Haven • Bergpas • Winterwereld • Woestijn</span>
+          <span>Hoogste lvl: <strong id="start-unlocked-lvl" class="text-emerald-300">Lvl 1</strong></span>
+        </div>
+        <div class="mt-2.5 flex items-center gap-2">
+          <button id="btn-prev-level" type="button" class="cursor-pointer rounded-xl bg-white/10 px-3 py-1.5 text-xs font-black hover:bg-white/20">◀</button>
+          <label for="level-input" class="text-xs font-bold text-slate-300">Level (1–1000):</label>
+          <input id="level-input" type="number" min="1" max="1000" value="1" class="w-24 rounded-xl border border-white/15 bg-slate-900 px-2.5 py-1.5 text-center text-xs font-black text-white outline-none focus:border-cyan-400" />
+          <button id="btn-next-level" type="button" class="cursor-pointer rounded-xl bg-white/10 px-3 py-1.5 text-xs font-black hover:bg-white/20">▶</button>
+        </div>
+        <div id="level-map-grid" class="mt-2.5 grid grid-cols-6 gap-1.5 sm:grid-cols-9"></div>
+      </div>
+
+      <div id="crash-summary" class="mt-3 hidden rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-200"></div>
+
+      <div class="mt-5 flex flex-col gap-2.5 sm:flex-row">
+        <button id="btn-play" type="button" class="flex-1 cursor-pointer rounded-2xl bg-gradient-to-r from-orange-500 via-amber-400 to-yellow-300 px-6 py-3.5 font-display text-lg font-bold uppercase tracking-wider text-slate-950 shadow-lg transition hover:brightness-110 active:scale-95">
+          Rijden ▶
+        </button>
+        <button id="btn-open-garage-start" type="button" class="cursor-pointer rounded-2xl border border-white/20 bg-white/10 px-5 py-3.5 font-display text-base font-bold uppercase tracking-wider text-white transition hover:bg-white/20 active:scale-95">
+          🛠️ Garage
+        </button>
+        <button id="btn-share" type="button" class="cursor-pointer rounded-2xl border border-cyan-400/35 bg-cyan-500/15 px-5 py-3.5 font-display text-base font-bold uppercase tracking-wider text-cyan-200 transition hover:bg-cyan-500/25 active:scale-95">
+          🔗 Deel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share Toast & Modal -->
+  <div id="share-toast" class="pointer-events-none fixed top-20 left-1/2 z-[60] hidden -translate-x-1/2 rounded-2xl border border-cyan-300/50 bg-slate-900/95 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-cyan-200 shadow-2xl">
+    Link gekopieerd!
+  </div>
+
+  <div id="share-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-3xl border border-cyan-400/40 bg-slate-900 p-6 text-left text-white shadow-2xl">
+      <div class="flex items-center justify-between gap-2">
+        <div class="text-[11px] font-black uppercase tracking-widest text-cyan-300">Deel Met Vrienden</div>
+        <button id="btn-close-share-modal" type="button" class="cursor-pointer rounded-xl bg-white/10 px-3 py-1.5 text-xs font-black uppercase hover:bg-white/20">
+          ✕ Sluiten
+        </button>
+      </div>
+      <h3 class="mt-1.5 font-display text-2xl font-bold uppercase text-white">Kukirin G4 Max Urban Rider</h3>
+      <p id="share-status-text" class="mt-1.5 text-xs font-semibold text-emerald-300">
+        Stuur deze link naar je vrienden om direct in hun browser te spelen.
+      </p>
+      <div class="mt-3 flex gap-2">
+        <input id="share-url-input" type="text" placeholder="Plak hier je link..." class="flex-1 rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs font-bold text-cyan-200 outline-none focus:border-cyan-400" />
+        <button id="btn-copy-share-link" type="button" class="cursor-pointer rounded-xl bg-cyan-400 px-4 py-2 text-xs font-black uppercase text-slate-950 hover:bg-cyan-300 active:scale-95">
+          Kopieer
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Garage Modal -->
+  <div id="garage-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-3 backdrop-blur-md sm:p-4">
+    <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/15 bg-slate-900 p-5 text-white shadow-2xl sm:p-6">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div>
+          <div class="text-[11px] font-black uppercase tracking-widest text-amber-300">Werkplaats &amp; Dealership • Gepauzeerd</div>
+          <h2 class="font-display text-2xl font-bold uppercase">Kukirin Garage</h2>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-1.5 text-right">
+            <div class="text-[10px] font-bold uppercase text-amber-200">Saldo</div>
+            <div id="garage-coins" class="font-display text-lg font-bold text-amber-300">0</div>
+          </div>
+          <button id="btn-close-garage" type="button" class="cursor-pointer rounded-xl bg-white/10 px-3.5 py-2 text-xs font-black uppercase hover:bg-white/20">✕ Sluiten</button>
+        </div>
+      </div>
+
+      <div class="mt-4 rounded-2xl border border-cyan-400/25 bg-cyan-950/25 p-3">
+        <div class="text-[11px] font-black uppercase tracking-wider text-cyan-300">Code Invoeren</div>
+        <div class="mt-2 flex gap-2">
+          <input id="promo-code-input" type="text" placeholder="Code..." class="flex-1 rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs font-bold uppercase tracking-wider text-white outline-none focus:border-cyan-400" />
+          <button id="btn-redeem-code" type="button" class="cursor-pointer rounded-xl bg-cyan-400 px-4 py-2 text-xs font-black uppercase text-slate-950 hover:bg-cyan-300 active:scale-95">
+            Activeer
+          </button>
+        </div>
+        <div id="promo-feedback" class="mt-1.5 min-h-[1rem] text-xs font-semibold text-emerald-300"></div>
+      </div>
+
+      <div class="mt-4 rounded-2xl border border-fuchsia-400/30 bg-gradient-to-r from-fuchsia-950/40 via-slate-900 to-cyan-950/40 p-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[10px] font-black uppercase tracking-widest text-fuchsia-300">Vlaggenschip Model</div>
+            <div class="font-display text-lg font-bold text-white">Kukirin HYPER X 500 • <span class="text-cyan-300">500 KM/H</span></div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-buy-hyperx" type="button" class="cursor-pointer rounded-xl bg-gradient-to-r from-fuchsia-500 to-cyan-400 px-4 py-2 text-xs font-black uppercase text-slate-950 hover:brightness-110 active:scale-95">
+              Kukirin HYPER X 500 (100.000 Coins)
+            </button>
+            <button id="btn-equip-hyperx" type="button" class="cursor-pointer rounded-xl bg-white/10 px-3.5 py-2 text-xs font-black uppercase hover:bg-white/20 active:scale-95">
+              Step: G4 Max (Actief)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4">
+        <div class="text-xs font-black uppercase tracking-wider text-slate-300">E-Steps Catalogus (Kukirin G4 Max + 10 Extra Modellen)</div>
+        <div id="scooter-shop-list" class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2"></div>
+      </div>
+
+      <div class="mt-4">
+        <div class="text-xs font-black uppercase tracking-wider text-slate-300">Performance Upgrades</div>
+        <div class="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+          <button id="btn-up-motor" type="button" class="cursor-pointer rounded-xl border border-white/10 bg-white/5 p-2.5 text-left transition hover:bg-white/10 active:scale-95">
+            <div class="text-[10px] uppercase text-slate-400">Motor</div>
+            <div id="lvl-up-motor" class="font-bold text-cyan-300">Lvl 1</div>
+          </button>
+          <button id="btn-up-battery" type="button" class="cursor-pointer rounded-xl border border-white/10 bg-white/5 p-2.5 text-left transition hover:bg-white/10 active:scale-95">
+            <div class="text-[10px] uppercase text-slate-400">Accu</div>
+            <div id="lvl-up-battery" class="font-bold text-cyan-300">Lvl 1</div>
+          </button>
+          <button id="btn-up-suspension" type="button" class="cursor-pointer rounded-xl border border-white/10 bg-white/5 p-2.5 text-left transition hover:bg-white/10 active:scale-95">
+            <div class="text-[10px] uppercase text-slate-400">Vering</div>
+            <div id="lvl-up-suspension" class="font-bold text-cyan-300">Lvl 1</div>
+          </button>
+          <button id="btn-up-gyro" type="button" class="cursor-pointer rounded-xl border border-white/10 bg-white/5 p-2.5 text-left transition hover:bg-white/10 active:scale-95">
+            <div class="text-[10px] uppercase text-slate-400">Stuur/Grip</div>
+            <div id="lvl-up-gyro" class="font-bold text-cyan-300">Lvl 1</div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Level Complete Modal -->
+  <div id="level-complete-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-3xl border border-emerald-400/40 bg-slate-900 p-6 text-center shadow-2xl">
+      <div class="inline-block rounded-full bg-emerald-500/20 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-emerald-300">
+        Finish Gehaald!
+      </div>
+      <h2 id="level-complete-title" class="mt-2 font-display text-3xl font-bold uppercase text-white">Level 1 Voltooid</h2>
+      <p id="level-complete-reward" class="mt-2 text-sm text-amber-300">+500 Bonus Coins verdiend!</p>
+      <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
+        <button id="btn-next-level-play" type="button" class="cursor-pointer rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 px-6 py-3 font-display text-base font-bold uppercase tracking-wider text-slate-950 shadow-lg transition hover:brightness-110 active:scale-95">
+          Volgend Level ▶
+        </button>
+        <button id="btn-level-complete-menu" type="button" class="cursor-pointer rounded-xl border border-white/20 bg-white/10 px-5 py-3 font-display text-sm font-bold uppercase tracking-wider text-white transition hover:bg-white/20 active:scale-95">
+          Menu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wasted Overlay -->
+  <div id="wasted-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-3xl border-2 border-red-500/60 bg-slate-950/95 p-6 text-center shadow-2xl">
+      <div class="inline-block rounded-full bg-red-600/25 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-red-400">
+        WASTED
+      </div>
+      <h2 id="wasted-banner" class="mt-2 font-display text-3xl font-black uppercase tracking-wider text-red-500 drop-shadow sm:text-4xl">
+        WASTED
+      </h2>
+      <div id="wasted-reason" class="mt-2 text-sm font-semibold text-slate-200">Je ging onderuit!</div>
+      <div id="wasted-stats" class="mt-2 text-xs text-amber-300"></div>
+      <div class="mt-6 flex flex-wrap justify-center gap-2.5">
+        <button id="btn-retry-wasted" type="button" class="cursor-pointer rounded-xl bg-red-600 px-5 py-3 font-display text-sm font-bold uppercase tracking-wider text-white shadow-lg transition hover:bg-red-500 active:scale-95">
+          Opnieuw
+        </button>
+        <button id="btn-open-garage-wasted" type="button" class="cursor-pointer rounded-xl border border-amber-400/40 bg-amber-500/20 px-5 py-3 font-display text-sm font-bold uppercase tracking-wider text-amber-200 transition hover:bg-amber-500/30 active:scale-95">
+          Garage
+        </button>
+        <button id="btn-menu-wasted" type="button" class="cursor-pointer rounded-xl border border-white/25 bg-white/10 px-5 py-3 font-display text-sm font-bold uppercase tracking-wider text-white transition hover:bg-white/20 active:scale-95">
+          Menu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      function showFatalError(msg) {
+        try {
+          const box = document.getElementById('fatal-error-box');
+          const txt = document.getElementById('fatal-error-text');
+          if (box && txt) {
+            txt.textContent = String(msg || 'Onbekende fout');
+            box.style.display = 'block';
+          }
+        } catch (_e) {}
+      }
+
+      window.addEventListener('error', (ev) => {
+        showFatalError(ev.message || (ev.error && ev.error.message) || 'Scriptfout');
+      });
+
+      window.addEventListener('unhandledrejection', (ev) => {
+        const reason = ev.reason;
+        showFatalError((reason && reason.message) || String(reason || 'Promise fout'));
+      });
+
+      if (!window.THREE) {
+        showFatalError('Three.js kon niet worden geladen.');
+        return;
+      }
+
+      function createAsphaltTexture1024() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1024;
+        canvas.height = 1024;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#272c35';
+        ctx.fillRect(0, 0, 1024, 1024);
+        for (let i = 0; i < 24000; i++) {
+          const x = (i * 73) % 1024;
+          const y = (i * 197 + Math.floor(i / 1024) * 31) % 1024;
+          const shade = 28 + ((i * 17) % 34);
+          ctx.fillStyle = `rgb(${shade},${shade + 2},${shade + 5})`;
+          ctx.fillRect(x, y, 2, 2);
+        }
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+        ctx.fillRect(210, 0, 110, 1024);
+        ctx.fillRect(704, 0, 110, 1024);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2, 10);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      const container = document.getElementById('game-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#38bdf8');
+      scene.fog = new THREE.FogExp2('#38bdf8', 0.0042);
+
+      const camera = new THREE.PerspectiveCamera(68, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.1, 360);
+      camera.position.set(0, 3.2, -6.5);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      if (container) {
+        container.innerHTML = '';
+        container.appendChild(renderer.domElement);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight);
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const hemiLight = new THREE.HemisphereLight('#ffffff', '#1e293b', 1.15);
+      hemiLight.position.set(0, 40, 0);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight('#fffbeb', 1.35);
+      dirLight.position.set(22, 45, 25);
+      dirLight.castShadow = true;
+      scene.add(dirLight);
+
+      const ROAD_HALF = 7.5;
+      const CHUNK_LEN = 60;
+      const asphaltTex = createAsphaltTexture1024();
+      const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, color: '#94a3b8', roughness: 0.78, metalness: 0.08 });
+      const sideMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.9 });
+
+      const scooterRig = new THREE.Group();
+      const deckMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.35, metalness: 0.25 });
+      const deckMesh = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 1.5), deckMat);
+      deckMesh.position.y = 0.32;
+      deckMesh.castShadow = true;
+
+      const underglowMat = new THREE.MeshBasicMaterial({ color: '#22d3ee' });
+      const underglowMesh = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.03, 1.36), underglowMat);
+      underglowMesh.position.y = 0.24;
+      underglowMesh.visible = false;
+
+      const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.18, 20);
+      wheelGeo.rotateZ(Math.PI / 2);
+      const wheelMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.8 });
+
+      const steerPivot = new THREE.Group();
+      steerPivot.position.set(0, 0.32, 0.65);
+
+      const frontWheelSpin = new THREE.Group();
+      const frontWheel = new THREE.Mesh(wheelGeo, wheelMat);
+      frontWheel.castShadow = true;
+      const frontDisc = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.18, 0.025, 16),
+        new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.85, roughness: 0.25 })
+      );
+      frontDisc.rotation.z = Math.PI / 2;
+      frontDisc.position.set(0.1, 0, 0);
+      frontWheelSpin.add(frontWheel, frontDisc);
+
+      const frontCaliper = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 0.1, 0.12),
+        new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.4, metalness: 0.3 })
+      );
+      frontCaliper.position.set(0.11, 0.12, 0);
+
+      const stemMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.04, 0.05, 1.05, 10),
+        new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.7, roughness: 0.25 })
+      );
+      stemMesh.position.set(0, 0.5, -0.05);
+      stemMesh.rotation.x = -0.18;
+
+      const handlebarMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.025, 0.025, 0.68, 10),
+        new THREE.MeshStandardMaterial({ color: '#0f172a', metalness: 0.5, roughness: 0.4 })
+      );
+      handlebarMesh.rotation.z = Math.PI / 2;
+      handlebarMesh.position.set(0, 1.0, -0.15);
+
+      const displayMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.11, 0.07, 0.06),
+        new THREE.MeshStandardMaterial({ color: '#0284c7', emissive: '#0ea5e9', emissiveIntensity: 0.65 })
+      );
+      displayMesh.position.set(0, 1.03, -0.18);
+
+      const headlightLight = new THREE.PointLight('#fef08a', 1.4, 24);
+      headlightLight.position.set(0, 0.95, 0.15);
+      steerPivot.add(frontWheelSpin, frontCaliper, stemMesh, handlebarMesh, displayMesh, headlightLight);
+
+      const rearWheel = new THREE.Mesh(wheelGeo, wheelMat);
+      rearWheel.position.set(0, 0.32, -0.65);
+      rearWheel.castShadow = true;
+
+      const brakeLightMat = new THREE.MeshStandardMaterial({ color: '#991b1b', emissive: '#ef4444', emissiveIntensity: 0.35 });
+      const brakeLightMesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.05), brakeLightMat);
+      brakeLightMesh.position.set(0, 0.36, -0.76);
+
+      const boostFlame = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.05, 12), new THREE.MeshBasicMaterial({ color: '#22d3ee' }));
+      boostFlame.rotation.x = -Math.PI / 2;
+      boostFlame.position.set(0, 0.34, -1.2);
+      boostFlame.visible = false;
+
+      const riderPivot = new THREE.Group();
+      const pantsMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.85 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.6 });
+      const jacketMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.65 });
+      const accentMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.5 });
+      const gloveMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.7 });
+      const helmetMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.25, metalness: 0.2 });
+      const visorMat = new THREE.MeshStandardMaterial({ color: '#020617', roughness: 0.1, metalness: 0.85 });
+
+      const leftFoot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.28), shoeMat);
+      leftFoot.position.set(-0.12, 0.43, 0.12);
+      const rightFoot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.28), shoeMat);
+      rightFoot.position.set(0.12, 0.43, -0.18);
+
+      const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.07, 0.52, 10), pantsMat);
+      leftLeg.position.set(-0.12, 0.68, 0.06);
+      leftLeg.rotation.x = -0.16;
+      const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.07, 0.52, 10), pantsMat);
+      rightLeg.position.set(0.12, 0.68, -0.1);
+      rightLeg.rotation.x = -0.12;
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.58, 12), jacketMat);
+      torso.position.set(0, 1.18, -0.02);
+      torso.rotation.x = 0.22;
+      torso.castShadow = true;
+
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.24), accentMat);
+      stripe.position.set(0, 1.24, -0.01);
+      stripe.rotation.x = 0.22;
+
+      const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.38, 0.14), accentMat);
+      backpack.position.set(0, 1.2, -0.18);
+      backpack.rotation.x = 0.24;
+
+      const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.46, 8), jacketMat);
+      leftArm.position.set(-0.24, 1.26, 0.22);
+      leftArm.rotation.x = -0.95;
+      leftArm.rotation.z = -0.15;
+
+      const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.46, 8), jacketMat);
+      rightArm.position.set(0.24, 1.26, 0.22);
+      rightArm.rotation.x = -0.95;
+      rightArm.rotation.z = 0.15;
+
+      const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), gloveMat);
+      leftHand.position.set(-0.3, 1.32, 0.49);
+      const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), gloveMat);
+      rightHand.position.set(0.3, 1.32, 0.49);
+
+      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), helmetMat);
+      helmet.position.set(0, 1.62, 0.04);
+      helmet.castShadow = true;
+
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 0.14), visorMat);
+      visor.position.set(0, 1.61, 0.15);
+
+      riderPivot.add(leftFoot, rightFoot, leftLeg, rightLeg, torso, stripe, backpack, leftArm, rightArm, leftHand, rightHand, helmet, visor);
+      scooterRig.add(deckMesh, underglowMesh, steerPivot, rearWheel, brakeLightMesh, boostFlame, riderPivot);
+      scene.add(scooterRig);
+
+      const finishArchGroup = new THREE.Group();
+      const pillarGeo = new THREE.CylinderGeometry(0.35, 0.42, 6.2, 12);
+      const pillarMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.4, metalness: 0.3 });
+      const leftPillar = new THREE.Mesh(pillarGeo, pillarMat);
+      leftPillar.position.set(-ROAD_HALF + 0.4, 3.1, 0);
+      const rightPillar = new THREE.Mesh(pillarGeo, pillarMat);
+      rightPillar.position.set(ROAD_HALF - 0.4, 3.1, 0);
+      const bannerMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(ROAD_HALF * 2, 1.1, 0.45),
+        new THREE.MeshStandardMaterial({ color: '#10b981', emissive: '#059669', emissiveIntensity: 0.35 })
+      );
+      bannerMesh.position.set(0, 6.1, 0);
+      finishArchGroup.add(leftPillar, rightPillar, bannerMesh);
+      scene.add(finishArchGroup);
+
+      const SCOOTERS = [
+        { id: 'g4_max', name: 'Kukirin G4 Max', topSpeed: 95, price: 0, color: '#f97316', scale: 1.0 },
+        { id: 'g4_v2_pro', name: 'Kukirin G4 V2 Pro', topSpeed: 125, price: 2500, color: '#38bdf8', scale: 1.02 },
+        { id: 'g2_ultra', name: 'Kukirin G2 Ultra', topSpeed: 155, price: 6000, color: '#22c55e', scale: 1.03 },
+        { id: 'g3_apex', name: 'Kukirin G3 Apex', topSpeed: 190, price: 12500, color: '#eab308', scale: 1.04 },
+        { id: 'gt_storm', name: 'Kukirin GT Storm', topSpeed: 235, price: 22000, color: '#06b6d4', scale: 1.06 },
+        { id: 'r1_phantom', name: 'Kukirin R1 Phantom', topSpeed: 285, price: 38000, color: '#8b5cf6', scale: 1.07 },
+        { id: 'x9_turbo', name: 'Kukirin X9 Turbo', topSpeed: 345, price: 58000, color: '#ec4899', scale: 1.08 },
+        { id: 'hyper_x_500', name: 'Kukirin HYPER X 500', topSpeed: 500, price: 100000, color: '#e879f9', scale: 1.12 },
+        { id: 'vortex_750', name: 'Kukirin VORTEX 750', topSpeed: 750, price: 225000, color: '#14b8a6', scale: 1.14 },
+        { id: 'omega_950', name: 'Kukirin OMEGA 950', topSpeed: 950, price: 450000, color: '#f43f5e', scale: 1.16 },
+        { id: 'god_volt_1200', name: 'Kukirin GOD VOLT', topSpeed: 1200, price: 900000, color: '#facc15', scale: 1.18 }
+      ];
+
+      const MAP_THEMES = [
+        { name: 'Zonnige Stad', road: '#94a3b8', side: '#334155', foliage: '#15803d', sky: '#38bdf8', fog: 0.004 },
+        { name: 'Neon Haven', road: '#334155', side: '#1e1b4b', foliage: '#06b6d4', sky: '#0f172a', fog: 0.005 },
+        { name: 'Bergpas', road: '#a8a29e', side: '#57534e', foliage: '#166534', sky: '#fb923c', fog: 0.0042 },
+        { name: 'Winterwereld', road: '#cbd5e1', side: '#e2e8f0', foliage: '#0f766e', sky: '#bae6fd', fog: 0.0044 },
+        { name: 'Woestijn', road: '#d6a86c', side: '#c28b4e', foliage: '#65a30d', sky: '#fcd34d', fog: 0.0045 }
+      ];
+
+      const STORAGE_KEY = 'kukirin_g4_max_urban_rider_save_v4';
+      const HASH_PREFIX = '#kukirin_save=';
+
+      const save = {
+        coins: 0,
+        bestScore: 0,
+        infiniteCoins: false,
+        ownedScooters: ['g4_max'],
+        equippedScooter: 'g4_max',
+        unlockedLevel: 1,
+        selectedLevel: 1,
+        upgrades: { motor: 1, battery: 1, suspension: 1, gyro: 1 }
+      };
+
+      function applyParsedSave(parsed) {
+        if (!parsed || typeof parsed !== 'object') return;
+        save.coins = Number(parsed.coins) || 0;
+        save.bestScore = Number(parsed.bestScore) || 0;
+        save.infiniteCoins = Boolean(parsed.infiniteCoins);
+        save.unlockedLevel = Math.max(1, Math.min(1000, Number(parsed.unlockedLevel) || 1));
+        save.selectedLevel = Math.max(1, Math.min(1000, Number(parsed.selectedLevel) || save.unlockedLevel || 1));
+        if (Array.isArray(parsed.ownedScooters) && parsed.ownedScooters.length > 0) {
+          save.ownedScooters = Array.from(new Set(['g4_max'].concat(parsed.ownedScooters.filter((id) => SCOOTERS.some((s) => s.id === id)))));
+        }
+        if (typeof parsed.equippedScooter === 'string' && save.ownedScooters.includes(parsed.equippedScooter)) {
+          save.equippedScooter = parsed.equippedScooter;
+        }
+        save.upgrades = Object.assign({ motor: 1, battery: 1, suspension: 1, gyro: 1 }, parsed.upgrades && typeof parsed.upgrades === 'object' ? parsed.upgrades : {});
+      }
+
+      function persistSave() {
+        try {
+          const payload = JSON.stringify(save);
+          try { localStorage.setItem(STORAGE_KEY, payload); } catch (_e) {}
+          try { window.name = 'KUKIRIN_G4_MAX_SAVE:' + payload; } catch (_e) {}
+          try {
+            const encoded = encodeURIComponent(payload);
+            if (encoded.length < 16000 && window.location.hash !== HASH_PREFIX + encoded) {
+              history.replaceState(null, '', HASH_PREFIX + encoded);
+            }
+          } catch (_e) {}
+        } catch (_e) {}
+      }
+
+      function loadSave() {
+        try {
+          let raw = '';
+          try { raw = localStorage.getItem(STORAGE_KEY) || ''; } catch (_e) {}
+          if (!raw && typeof window.name === 'string' && window.name.indexOf('KUKIRIN_G4_MAX_SAVE:') === 0) {
+            raw = window.name.slice('KUKIRIN_G4_MAX_SAVE:'.length);
+          }
+          if (!raw && typeof window.location.hash === 'string' && window.location.hash.indexOf(HASH_PREFIX) === 0) {
+            raw = decodeURIComponent(window.location.hash.slice(HASH_PREFIX.length));
+          }
+          if (!raw) return;
+          applyParsedSave(JSON.parse(raw));
+        } catch (_e) {}
+      }
+
+      loadSave();
+
+      function getEquippedScooter() {
+        return SCOOTERS.find((s) => s.id === save.equippedScooter) || SCOOTERS[0];
+      }
+
+      function getLevelConfig(lvl) {
+        const clamped = Math.max(1, Math.min(1000, Number(lvl) || 1));
+        const theme = MAP_THEMES[(clamped - 1) % MAP_THEMES.length];
+        const targetDist = clamped === 1 ? 3000 : Math.min(14000, 2600 + (clamped - 1) * 180);
+        return {
+          level: clamped,
+          mapName: theme.name,
+          roadColor: theme.road,
+          sideColor: theme.side,
+          foliageColor: theme.foliage,
+          skyColor: theme.sky,
+          fogDensity: theme.fog,
+          targetDist,
+          trafficFreq: Math.min(0.96, 0.58 + clamped * 0.012),
+          carSpeedBonus: Math.min(28, clamped * 0.35),
+          rewardCoins: 450 + clamped * 50
+        };
+      }
+
+      let currentLevelCfg = getLevelConfig(save.selectedLevel || 1);
+      let chunks = [], obstaclesArr = [], coinsArr = [];
+      let mode = 'start', modeBeforeGarage = 'start';
+      let isPaused = false, isWasted = false;
+      let posX = 0, posZ = 0, headingYaw = 0, speed = 0, score = 0, runCoins = 0;
+      let combo = 1.0, comboTimer = 0, battery = 100;
+      let isBoosting = false, isBraking = false;
+      let wheeliePitch = 0, wheelieRewardTimer = 0;
+      let trickSpinTimer = 0, trickSpinDir = 1, trickFlipAngle = 0, trickCooldown = 0;
+      let steerInput = 0, steerAngle = 0, lastTime = 0, cameraShake = 0;
+      const keys = {};
+
+      for (const evtName of ['pagehide', 'beforeunload']) {
+        window.addEventListener(evtName, () => {
+          if (mode === 'play' && !save.infiniteCoins && runCoins > 0) {
+            save.coins = Math.max(0, (Number(save.coins) || 0) + runCoins);
+            runCoins = 0;
+          }
+          persistSave();
+        });
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          if (mode === 'play' && !save.infiniteCoins && runCoins > 0) {
+            save.coins = Math.max(0, (Number(save.coins) || 0) + runCoins);
+            runCoins = 0;
+          }
+          persistSave();
+        }
+      });
+
+      let audioCtx = null;
+      function ensureAudio() {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        } catch (_e) {}
+      }
+
+      function playChime(freq, dur, type, gainVal) {
+        try {
+          ensureAudio();
+          if (!audioCtx) return;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type || 'sine';
+          osc.frequency.setValueAtTime(freq || 520, audioCtx.currentTime);
+          gain.gain.setValueAtTime(gainVal || 0.08, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (dur || 0.12));
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + (dur || 0.12));
+        } catch (_e) {}
+      }
+
+      function playCrashSound() {
+        try {
+          ensureAudio();
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+          const osc1 = audioCtx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc1.type = 'sawtooth';
+          osc2.type = 'square';
+          osc1.frequency.setValueAtTime(165, now);
+          osc1.frequency.exponentialRampToValueAtTime(42, now + 0.42);
+          osc2.frequency.setValueAtTime(110, now);
+          osc2.frequency.exponentialRampToValueAtTime(32, now + 0.45);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.46);
+          osc1.connect(gain);
+          osc2.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc1.start(now);
+          osc2.start(now);
+          osc1.stop(now + 0.46);
+          osc2.stop(now + 0.46);
+        } catch (_e) {}
+      }
+
+      function formatCoinsDisplay(val) {
+        if (save.infiniteCoins) return '∞';
+        return Math.max(0, Math.floor(Number(val) || 0)).toLocaleString('nl-NL');
+      }
+
+      function getTotalCoins() {
+        if (save.infiniteCoins) return 999999999;
+        return Math.max(0, Math.floor(Number(save.coins) || 0));
+      }
+
+      function updateScooterAppearance() {
+        const sc = getEquippedScooter();
+        deckMat.color.set(sc.color);
+        accentMat.color.set(sc.color);
+        scooterRig.scale.set(sc.scale, sc.scale, sc.scale);
+      }
+
+      function updateHUD() {
+        const sc = getEquippedScooter();
+        const kmh = Math.max(0, Math.round(speed * 6.8));
+        const distMeters = Math.max(0, Math.floor(posZ));
+        const target = Math.max(100, currentLevelCfg.targetDist);
+        const pct = Math.max(0, Math.min(100, Math.round((distMeters / target) * 100)));
+
+        const elSpeed = document.getElementById('hud-speed');
+        const elCoins = document.getElementById('hud-coins');
+        const elDist = document.getElementById('hud-dist');
+        const elLevel = document.getElementById('hud-level');
+        const elMap = document.getElementById('hud-map-name');
+        const elPct = document.getElementById('hud-level-pct');
+        const elBar = document.getElementById('hud-level-bar');
+        const elBatPct = document.getElementById('hud-battery-pct');
+        const elBat = document.getElementById('hud-battery');
+        const elScore = document.getElementById('hud-score');
+        const elCombo = document.getElementById('combo-badge');
+
+        if (elSpeed) elSpeed.textContent = String(kmh);
+        if (elCoins) elCoins.textContent = save.infiniteCoins ? '∞' : formatCoinsDisplay((Number(save.coins) || 0) + (mode === 'play' ? runCoins : 0));
+        if (elDist) elDist.textContent = `${distMeters} m`;
+        if (elLevel) elLevel.textContent = `${currentLevelCfg.level} / 1000`;
+        if (elMap) elMap.textContent = `${currentLevelCfg.mapName} (${distMeters}/${target}m) • ${sc.name}`;
+        if (elPct) elPct.textContent = `${pct}%`;
+        if (elBar) elBar.style.width = `${pct}%`;
+        if (elBatPct) elBatPct.textContent = `${Math.round(battery)}%`;
+        if (elBat) elBat.style.width = `${Math.max(0, Math.min(100, battery))}%`;
+        if (elScore) elScore.textContent = Math.floor(score).toLocaleString('nl-NL');
+
+        if (elCombo) {
+          if (combo > 1.05 && mode === 'play') {
+            elCombo.classList.remove('hidden');
+            elCombo.textContent = `x${combo.toFixed(1)} COMBO`;
+          } else {
+            elCombo.classList.add('hidden');
+          }
+        }
+      }
+
+      function renderScooterShop() {
+        const list = document.getElementById('scooter-shop-list');
+        if (!list) return;
+        list.innerHTML = '';
+        for (const sc of SCOOTERS) {
+          const owned = save.ownedScooters.includes(sc.id);
+          const equipped = save.equippedScooter === sc.id;
+          const card = document.createElement('div');
+          card.className = equipped
+            ? 'flex items-center justify-between gap-2 rounded-xl border border-cyan-400/50 bg-cyan-950/30 p-2.5'
+            : 'flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 p-2.5';
+
+          const info = document.createElement('div');
+          info.innerHTML = `<div class="text-xs font-black text-white">${sc.name}</div><div class="text-[11px] font-semibold text-cyan-300">${sc.topSpeed} KM/H • <span class="text-amber-300">${sc.price === 0 ? 'Gratis' : sc.price.toLocaleString('nl-NL') + 'c'}</span></div>`;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          if (equipped) {
+            btn.className = 'rounded-lg bg-cyan-400 px-3 py-1.5 text-[11px] font-black uppercase text-slate-950';
+            btn.textContent = 'Actief';
+          } else if (owned) {
+            btn.className = 'cursor-pointer rounded-lg bg-white/15 px-3 py-1.5 text-[11px] font-black uppercase text-white hover:bg-white/25';
+            btn.textContent = 'Rust Uit';
+          } else {
+            btn.className = 'cursor-pointer rounded-lg bg-amber-400 px-3 py-1.5 text-[11px] font-black uppercase text-slate-950 hover:bg-amber-300 active:scale-95';
+            btn.textContent = 'Koop';
+          }
+
+          btn.onclick = (e) => {
+            e.preventDefault();
+            const fb = document.getElementById('promo-feedback');
+            if (owned) {
+              save.equippedScooter = sc.id;
+              persistSave();
+              updateGarageUI();
+              playChime(660, 0.12, 'triangle', 0.09);
+              if (fb) fb.textContent = `${sc.name} (${sc.topSpeed} KM/H) uitgerust!`;
+            } else if (save.infiniteCoins || getTotalCoins() >= sc.price) {
+              if (!save.infiniteCoins) save.coins = Math.max(0, (Number(save.coins) || 0) - sc.price);
+              save.ownedScooters.push(sc.id);
+              save.equippedScooter = sc.id;
+              persistSave();
+              updateGarageUI();
+              playChime(880, 0.18, 'triangle', 0.11);
+              if (fb) fb.textContent = `${sc.name} gekocht en uitgerust!`;
+            } else {
+              playChime(220, 0.14, 'sawtooth', 0.08);
+              if (fb) fb.textContent = `Niet genoeg coins voor ${sc.name} (${sc.price.toLocaleString('nl-NL')} coins nodig).`;
+            }
+          };
+
+          card.appendChild(info);
+          card.appendChild(btn);
+          list.appendChild(card);
+        }
+      }
+
+      function updateGarageUI() {
+        const gCoins = document.getElementById('garage-coins');
+        if (gCoins) gCoins.textContent = formatCoinsDisplay(save.coins);
+
+        const hyperOwned = save.ownedScooters.includes('hyper_x_500');
+        const hyperEquipped = save.equippedScooter === 'hyper_x_500';
+        const bBuy = document.getElementById('btn-buy-hyperx');
+        if (bBuy) {
+          bBuy.textContent = hyperOwned
+            ? (hyperEquipped ? 'Kukirin HYPER X 500 (Uitgerust)' : 'Kukirin HYPER X 500 (In Bezit • Rust Uit)')
+            : 'Kukirin HYPER X 500 (100.000 Coins)';
+        }
+
+        const sc = getEquippedScooter();
+        const bEquip = document.getElementById('btn-equip-hyperx');
+        if (bEquip) bEquip.textContent = `Step: ${sc.name} (${sc.topSpeed} KM/H)`;
+
+        for (const k of ['motor', 'battery', 'suspension', 'gyro']) {
+          const cur = Number(save.upgrades[k] || 1);
+          const cost = cur * 500;
+          const el = document.getElementById(`lvl-up-${k}`);
+          if (el) el.textContent = `Lvl ${cur} (${cost.toLocaleString('nl-NL')}c)`;
+        }
+
+        renderScooterShop();
+        updateScooterAppearance();
+        updateHUD();
+      }
+
+      function redeemPromoCode() {
+        const input = document.getElementById('promo-code-input');
+        const fb = document.getElementById('promo-feedback');
+        const code = (input && input.value ? input.value : '').trim().toUpperCase();
+        if (!code) { if (fb) fb.textContent = 'Vul een code in.'; return; }
+        if (code === 'INFINITE') {
+          save.infiniteCoins = true;
+          save.coins = Math.max(Number(save.coins) || 0, 999999999);
+          persistSave(); updateGarageUI();
+          playChime(1046.5, 0.22, 'triangle', 0.12);
+          if (fb) fb.textContent = 'Code geactiveerd!';
+        } else if (code === 'HYPER500') {
+          save.coins = (Number(save.coins) || 0) + 100000;
+          persistSave(); updateGarageUI();
+          playChime(880, 0.16, 'sine', 0.1);
+          if (fb) fb.textContent = '+100.000 coins bijgeschreven.';
+        } else {
+          playChime(210, 0.14, 'sawtooth', 0.08);
+          if (fb) fb.textContent = 'Code niet herkend.';
+        }
+      }
+
+      function buyUpgrade(key) {
+        const cur = Number(save.upgrades[key] || 1);
+        const cost = cur * 500;
+        const fb = document.getElementById('promo-feedback');
+        if (save.infiniteCoins || getTotalCoins() >= cost) {
+          if (!save.infiniteCoins) save.coins = Math.max(0, (Number(save.coins) || 0) - cost);
+          save.upgrades[key] = cur + 1;
+          persistSave(); updateGarageUI();
+          playChime(784, 0.14, 'sine', 0.1);
+          if (fb) fb.textContent = `${key.toUpperCase()} verhoogd naar Level ${save.upgrades[key]}.`;
+        } else {
+          playChime(220, 0.12, 'sawtooth', 0.08);
+          if (fb) fb.textContent = `Niet genoeg coins (${cost.toLocaleString('nl-NL')} nodig).`;
+        }
+      }
+
+      function buyHyperX() {
+        const fb = document.getElementById('promo-feedback');
+        const owned = save.ownedScooters.includes('hyper_x_500');
+        if (owned) {
+          save.equippedScooter = save.equippedScooter === 'hyper_x_500' ? 'g4_max' : 'hyper_x_500';
+          persistSave(); updateGarageUI();
+          playChime(save.equippedScooter === 'hyper_x_500' ? 987.77 : 523.25, 0.16, 'triangle', 0.1);
+          if (fb) fb.textContent = save.equippedScooter === 'hyper_x_500' ? 'Kukirin HYPER X 500 uitgerust.' : 'Kukirin G4 Max uitgerust.';
+          return;
+        }
+        if (save.infiniteCoins || getTotalCoins() >= 100000) {
+          if (!save.infiniteCoins) save.coins = Math.max(0, (Number(save.coins) || 0) - 100000);
+          save.ownedScooters.push('hyper_x_500');
+          save.equippedScooter = 'hyper_x_500';
+          persistSave(); updateGarageUI();
+          playChime(987.77, 0.22, 'triangle', 0.12);
+          if (fb) fb.textContent = 'Kukirin HYPER X 500 gekocht en uitgerust!';
+        } else {
+          playChime(220, 0.14, 'sawtooth', 0.08);
+          if (fb) fb.textContent = '100.000 coins nodig voor de Kukirin HYPER X 500.';
+        }
+      }
+
+      function openGarage() {
+        ensureAudio();
+        if (mode !== 'garage') modeBeforeGarage = mode;
+        mode = 'garage'; isPaused = true; isWasted = false;
+        const wastedOverlay = document.getElementById('wasted-overlay');
+        if (wastedOverlay) { wastedOverlay.classList.add('hidden'); wastedOverlay.classList.remove('flex'); }
+        const gOverlay = document.getElementById('garage-overlay');
+        if (gOverlay) { gOverlay.classList.remove('hidden'); gOverlay.classList.add('flex'); }
+        updateGarageUI();
+      }
+
+      function closeGarage() {
+        const gOverlay = document.getElementById('garage-overlay');
+        if (gOverlay) { gOverlay.classList.add('hidden'); gOverlay.classList.remove('flex'); }
+        isPaused = false;
+        mode = modeBeforeGarage === 'garage' || modeBeforeGarage === 'wasted' ? 'start' : modeBeforeGarage;
+        updateHUD();
+      }
+
+      let shareToastTimer = null;
+      function showShareToast(msg) {
+        try {
+          const toast = document.getElementById('share-toast');
+          if (!toast) return;
+          toast.textContent = msg || 'Link klaar om te delen!';
+          toast.classList.remove('hidden');
+          if (shareToastTimer) clearTimeout(shareToastTimer);
+          shareToastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+        } catch (_e) {}
+      }
+
+      function getCleanShareUrl() {
+        try {
+          const href = window.location && window.location.href ? String(window.location.href) : '';
+          if (!href || href === 'about:blank' || href.indexOf('blob:') === 0) return '';
+          return href.split('#')[0] || '';
+        } catch (_e) { return ''; }
+      }
+
+      function copyTextReliable(text) {
+        const str = String(text || '');
+        let execCopied = false;
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = str; ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed'; ta.style.top = '-9999px'; ta.style.left = '-9999px'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length);
+          execCopied = Boolean(document.execCommand && document.execCommand('copy'));
+          document.body.removeChild(ta);
+        } catch (_e) { execCopied = false; }
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(str).catch(() => {});
+          }
+        } catch (_e) {}
+        return execCopied;
+      }
+
+      function openShareModal(statusMsg, shareUrl) {
+        try {
+          const modal = document.getElementById('share-modal');
+          const input = document.getElementById('share-url-input');
+          const statusEl = document.getElementById('share-status-text');
+          if (input) { input.value = shareUrl; input.focus(); input.select(); }
+          if (statusEl) statusEl.textContent = statusMsg || 'Stuur deze link naar je vrienden.';
+          if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+        } catch (_e) {}
+      }
+
+      function closeShareModal() {
+        try {
+          const modal = document.getElementById('share-modal');
+          if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+        } catch (_e) {}
+      }
+
+      function shareGame() {
+        ensureAudio();
+        const shareUrl = getCleanShareUrl();
+        const hasRealUrl = Boolean(shareUrl);
+        const copiedByExec = hasRealUrl ? copyTextReliable(shareUrl) : false;
+        const defaultMsg = hasRealUrl
+          ? (copiedByExec ? 'Link gekopieerd!' : 'Kopieer de link hieronder.')
+          : 'Upload dit index.html-bestand in de hoofdmap van GitHub Pages of Netlify voor een eigen link.';
+        openShareModal(defaultMsg, shareUrl);
+        showShareToast(hasRealUrl ? 'Link gekopieerd!' : 'Deelvenster geopend');
+      }
+
+      function applyLevelTheme() {
+        currentLevelCfg = getLevelConfig(save.selectedLevel || 1);
+        scene.background = new THREE.Color(currentLevelCfg.skyColor);
+        scene.fog = new THREE.FogExp2(currentLevelCfg.skyColor, currentLevelCfg.fogDensity);
+        roadMat.color.set(currentLevelCfg.roadColor);
+        sideMat.color.set(currentLevelCfg.sideColor);
+        const isDarkMap = currentLevelCfg.mapName === 'Neon Haven';
+        hemiLight.intensity = isDarkMap ? 0.65 : 1.15;
+        dirLight.intensity = isDarkMap ? 0.65 : 1.35;
+        headlightLight.intensity = isDarkMap ? 2.8 : 1.4;
+        finishArchGroup.position.set(0, 0, currentLevelCfg.targetDist);
+        const preview = document.getElementById('start-map-preview');
+        if (preview) preview.textContent = `Lvl ${currentLevelCfg.level} • ${currentLevelCfg.mapName} (${currentLevelCfg.targetDist}m)`;
+        const lvlInput = document.getElementById('level-input');
+        if (lvlInput) lvlInput.value = String(currentLevelCfg.level);
+        const unlockedEl = document.getElementById('start-unlocked-lvl');
+        if (unlockedEl) unlockedEl.textContent = `Lvl ${save.unlockedLevel || 1}`;
+        renderLevelMapGrid();
+        updateHUD();
+      }
+
+      function renderLevelMapGrid() {
+        const grid = document.getElementById('level-map-grid');
+        if (!grid) return;
+        const selected = save.selectedLevel || 1;
+        const unlocked = save.unlockedLevel || 1;
+        const startLvl = Math.max(1, Math.min(991, selected - 4));
+        const endLvl = Math.min(1000, startLvl + 9);
+        const items = [1];
+        for (let l = startLvl; l <= endLvl; l++) if (!items.includes(l)) items.push(l);
+        for (const m of [5, 10, 25, 50, 100, 250, 500, 1000]) if (!items.includes(m)) items.push(m);
+        items.sort((a, b) => a - b);
+        grid.innerHTML = '';
+        for (const lvl of items) {
+          const cfg = getLevelConfig(lvl);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isSelected = lvl === selected;
+          const isUnlocked = lvl <= unlocked;
+          btn.title = `Level ${lvl} - ${cfg.mapName} (${cfg.targetDist}m)`;
+          btn.className = isSelected
+            ? 'cursor-pointer rounded-lg border border-cyan-300 bg-cyan-400/25 px-1.5 py-1 text-[10px] font-black text-cyan-200'
+            : isUnlocked
+              ? 'cursor-pointer rounded-lg border border-white/15 bg-white/10 px-1.5 py-1 text-[10px] font-bold text-white hover:bg-white/20'
+              : 'cursor-pointer rounded-lg border border-white/5 bg-slate-950/60 px-1.5 py-1 text-[10px] font-bold text-slate-400 hover:border-white/20';
+          btn.textContent = `L${lvl}`;
+          btn.onclick = (e) => {
+            e.preventDefault();
+            save.selectedLevel = lvl;
+            if (lvl > (save.unlockedLevel || 1)) save.unlockedLevel = lvl;
+            persistSave(); applyLevelTheme();
+          };
+          grid.appendChild(btn);
+        }
+      }
+
+      function createTree(x, z, scaleFactor) {
+        const tree = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 2.4, 8), new THREE.MeshStandardMaterial({ color: '#5c3a21', roughness: 0.9 }));
+        trunk.position.y = 1.2; trunk.castShadow = true;
+        const foliageMat = new THREE.MeshStandardMaterial({ color: currentLevelCfg.foliageColor || '#15803d', roughness: 0.75 });
+        const crown1 = new THREE.Mesh(new THREE.ConeGeometry(1.65, 3.0, 9), foliageMat);
+        crown1.position.y = 3.3; crown1.castShadow = true;
+        const crown2 = new THREE.Mesh(new THREE.ConeGeometry(1.25, 2.4, 9), foliageMat);
+        crown2.position.y = 4.8; crown2.castShadow = true;
+        tree.add(trunk, crown1, crown2);
+        tree.scale.setScalar(scaleFactor || 1);
+        tree.position.set(x, 0.2, z);
+        return tree;
+      }
+
+      function createChunk(zStart) {
+        const g = new THREE.Group();
+        g.position.set(0, 0, zStart);
+        const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_HALF * 2, CHUNK_LEN), roadMat);
+        road.rotation.x = -Math.PI / 2; road.position.set(0, 0.01, CHUNK_LEN / 2); road.receiveShadow = true;
+        g.add(road);
+        const sideGeo = new THREE.BoxGeometry(14, 0.4, CHUNK_LEN);
+        const leftSide = new THREE.Mesh(sideGeo, sideMat); leftSide.position.set(-ROAD_HALF - 7, 0.1, CHUNK_LEN / 2);
+        const rightSide = new THREE.Mesh(sideGeo, sideMat); rightSide.position.set(ROAD_HALF + 7, 0.1, CHUNK_LEN / 2);
+        g.add(leftSide, rightSide);
+        for (let z = 4; z < CHUNK_LEN; z += 9.5) {
+          const s1 = 0.85 + ((z * 13) % 40) / 100;
+          const s2 = 0.85 + ((z * 29) % 40) / 100;
+          g.add(createTree(-ROAD_HALF - 2.1 - (z % 19 < 9 ? 1.6 : 0.2), z, s1));
+          g.add(createTree(ROAD_HALF + 2.1 + (z % 19 >= 9 ? 1.6 : 0.2), z + 4.5, s2));
+        }
+        const lineMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
+        for (let z = 6; z < CHUNK_LEN; z += 14) {
+          for (const lx of [-3.8, 3.8]) {
+            const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 5.5), lineMat);
+            stripe.rotation.x = -Math.PI / 2; stripe.position.set(lx, 0.03, z);
+            g.add(stripe);
+          }
+        }
+        if (zStart > 35 && zStart < currentLevelCfg.targetDist - 20) {
+          const lanes = [-4.2, 0, 4.2];
+          const carColors = ['#ef4444', '#3b82f6', '#eab308', '#a855f7', '#10b981'];
+          const carCount = Math.random() < currentLevelCfg.trafficFreq ? (Math.random() < 0.65 ? 2 : 1) : 0;
+          for (let i = 0; i < carCount; i++) {
+            const laneX = lanes[Math.floor(Math.random() * lanes.length)];
+            const car = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.15, 3.8), new THREE.MeshStandardMaterial({ color: carColors[Math.floor(Math.random() * carColors.length)], roughness: 0.35, metalness: 0.4 }));
+            const cz = zStart + 10 + i * 20 + Math.random() * 6;
+            car.position.set(laneX, 0.65, cz); car.castShadow = true;
+            scene.add(car);
+            obstaclesArr.push({ mesh: car, x: laneX, z: cz, vx: 0, vz: (10 + Math.random() * 7 + currentLevelCfg.carSpeedBonus) * (Math.random() < 0.5 ? 1 : -1), halfW: 1.0, halfL: 2.0, nearMissed: false, isHazard: false });
+          }
+          const trickySpots = [-5.4, -2.1, 2.1, 5.4];
+          const trickyCount = 2 + (Math.random() < 0.65 ? 1 : 0);
+          for (let t = 0; t < trickyCount; t++) {
+            const tx = trickySpots[Math.floor(Math.random() * trickySpots.length)];
+            const tz = zStart + 13 + t * 16 + Math.random() * 5;
+            const kindRoll = Math.random();
+            const trickyMesh = kindRoll < 0.45
+              ? new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.05, 10), new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.45 }))
+              : kindRoll < 0.8
+                ? new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.52, 1.15), new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.55 }))
+                : new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.12, 14), new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.9 }));
+            trickyMesh.position.set(tx, kindRoll < 0.45 ? 0.52 : kindRoll < 0.8 ? 0.26 : 0.06, tz); trickyMesh.castShadow = true;
+            scene.add(trickyMesh);
+            obstaclesArr.push({ mesh: trickyMesh, x: tx, z: tz, vx: 0, vz: 0, halfW: kindRoll < 0.45 ? 0.45 : 1.1, halfL: kindRoll < 0.45 ? 0.45 : 0.65, nearMissed: false, isHazard: true });
+          }
+          const coinMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#b45309', emissiveIntensity: 0.35 });
+          const coinGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.14, 16);
+          coinGeo.rotateX(Math.PI / 2);
+          const coinLane = lanes[Math.floor(Math.random() * lanes.length)];
+          for (let c = 0; c < 4; c++) {
+            const cm = new THREE.Mesh(coinGeo, coinMat);
+            const coZ = zStart + 10 + c * 6;
+            cm.position.set(coinLane, 0.85, coZ);
+            scene.add(cm);
+            coinsArr.push({ mesh: cm, x: coinLane, z: coZ, collected: false });
+          }
+        }
+        return g;
+      }
+
+      function clearWorld() {
+        for (const c of chunks) scene.remove(c);
+        for (const o of obstaclesArr) scene.remove(o.mesh);
+        for (const co of coinsArr) scene.remove(co.mesh);
+        chunks = []; obstaclesArr = []; coinsArr = [];
+      }
+
+      function initWorld() {
+        clearWorld(); applyLevelTheme();
+        posX = 0; posZ = 0; headingYaw = 0; speed = 0; score = 0; runCoins = 0;
+        combo = 1.0; comboTimer = 0; battery = 100;
+        isBoosting = false; isBraking = false; isPaused = false; isWasted = false;
+        wheeliePitch = 0; wheelieRewardTimer = 0;
+        trickSpinTimer = 0; trickSpinDir = 1; trickFlipAngle = 0; trickCooldown = 0;
+        steerInput = 0; steerAngle = 0; cameraShake = 0;
+        updateScooterAppearance();
+        for (let i = -1; i < 8; i++) {
+          const ch = createChunk(i * CHUNK_LEN);
+          chunks.push(ch); scene.add(ch);
+        }
+        scooterRig.position.set(0, 0, 0); scooterRig.rotation.set(0, 0, 0);
+        riderPivot.rotation.set(0, 0, 0); riderPivot.position.set(0, 0, 0);
+        camera.position.set(0, 3.2, -6.5); camera.lookAt(0, 1.4, 8);
+        updateHUD();
+      }
+
+      function triggerTrick() {
+        if (mode !== 'play' || isPaused || isWasted || trickCooldown > 0 || trickSpinTimer > 0) return;
+        trickSpinTimer = 0.55; trickSpinDir = steerInput !== 0 ? Math.sign(steerInput) : 1; trickCooldown = 0.85;
+        runCoins += 15; score += 400 * combo; combo = Math.min(8.0, combo + 0.5); comboTimer = 3.5;
+        playChime(1174.66, 0.16, 'triangle', 0.11); updateHUD();
+      }
+
+      function triggerWasted(reasonText) {
+        if (mode === 'wasted' || isWasted) return;
+        mode = 'wasted'; isWasted = true; isPaused = false; isBoosting = false;
+        boostFlame.visible = false; underglowMesh.visible = false; cameraShake = 0.45;
+        playCrashSound();
+        if (!save.infiniteCoins) save.coins = Math.max(0, (Number(save.coins) || 0) + runCoins);
+        if (score > (Number(save.bestScore) || 0)) save.bestScore = Math.floor(score);
+        persistSave(); updateHUD();
+        const wOverlay = document.getElementById('wasted-overlay');
+        const wReason = document.getElementById('wasted-reason');
+        const wStats = document.getElementById('wasted-stats');
+        if (wReason) wReason.textContent = reasonText || 'Je ging onderuit!';
+        if (wStats) wStats.textContent = `Afstand: ${Math.floor(posZ)} m • Coins gepakt: +${runCoins} • Score: ${Math.floor(score).toLocaleString('nl-NL')}`;
+        if (wOverlay) { wOverlay.classList.remove('hidden'); wOverlay.classList.add('flex'); }
+      }
+
+      function triggerLevelComplete() {
+        if (mode === 'level_complete') return;
+        mode = 'level_complete'; isPaused = false; isBoosting = false;
+        boostFlame.visible = false; underglowMesh.visible = false;
+        playChime(880, 0.2, 'triangle', 0.12);
+        const bonus = currentLevelCfg.rewardCoins;
+        if (!save.infiniteCoins) save.coins = Math.max(0, (Number(save.coins) || 0) + runCoins + bonus);
+        if (score > (Number(save.bestScore) || 0)) save.bestScore = Math.floor(score);
+        const nextLvl = Math.min(1000, currentLevelCfg.level + 1);
+        if (nextLvl > (save.unlockedLevel || 1)) save.unlockedLevel = nextLvl;
+        persistSave(); updateHUD();
+        const lcOverlay = document.getElementById('level-complete-overlay');
+        const lcTitle = document.getElementById('level-complete-title');
+        const lcReward = document.getElementById('level-complete-reward');
+        if (lcTitle) lcTitle.textContent = `Level ${currentLevelCfg.level} Voltooid!`;
+        if (lcReward) lcReward.textContent = `+${bonus.toLocaleString('nl-NL')} Level Bonus & +${runCoins.toLocaleString('nl-NL')} Run Coins!`;
+        if (lcOverlay) { lcOverlay.classList.remove('hidden'); lcOverlay.classList.add('flex'); }
+      }
+
+      function startGame() {
+        ensureAudio(); isPaused = false; isWasted = false;
+        document.getElementById('start-overlay')?.classList.add('hidden');
+        const w = document.getElementById('wasted-overlay'); if (w) { w.classList.add('hidden'); w.classList.remove('flex'); }
+        const lc = document.getElementById('level-complete-overlay'); if (lc) { lc.classList.add('hidden'); lc.classList.remove('flex'); }
+        const g = document.getElementById('garage-overlay'); if (g) { g.classList.add('hidden'); g.classList.remove('flex'); }
+        initWorld(); mode = 'play';
+        playChime(587.33, 0.14, 'triangle', 0.1);
+      }
+
+      function showStartMenu(fromCrash) {
+        mode = 'start'; isPaused = false; isWasted = false;
+        const w = document.getElementById('wasted-overlay'); if (w) { w.classList.add('hidden'); w.classList.remove('flex'); }
+        const lc = document.getElementById('level-complete-overlay'); if (lc) { lc.classList.add('hidden'); lc.classList.remove('flex'); }
+        const summary = document.getElementById('crash-summary');
+        if (summary) {
+          if (fromCrash) { summary.classList.remove('hidden'); summary.textContent = `Laatste rit: ${Math.floor(posZ)} m • +${runCoins} coins • Score ${Math.floor(score).toLocaleString('nl-NL')}`; }
+          else summary.classList.add('hidden');
+        }
+        applyLevelTheme();
+        document.getElementById('start-overlay')?.classList.remove('hidden');
+      }
+
+      window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if ((e.code === 'KeyQ' || e.code === 'KeyF') && mode === 'play' && !isPaused && !isWasted) { e.preventDefault(); triggerTrick(); }
+        if (e.code === 'KeyG') { e.preventDefault(); if (mode === 'garage') closeGarage(); else openGarage(); }
+        if ((e.code === 'Enter' || e.code === 'Space') && mode === 'start') { e.preventDefault(); startGame(); }
+      });
+      window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+      function bindHoldButton(id, keyName) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const down = (e) => { e.preventDefault(); ensureAudio(); keys[keyName] = true; };
+        const up = (e) => { e.preventDefault(); keys[keyName] = false; };
+        el.addEventListener('pointerdown', down); el.addEventListener('pointerup', up);
+        el.addEventListener('pointerleave', up); el.addEventListener('pointercancel', up);
+      }
+
+      bindHoldButton('touch-left', 'TouchLeft'); bindHoldButton('touch-right', 'TouchRight');
+      bindHoldButton('touch-wheelie', 'TouchWheelie'); bindHoldButton('touch-brake', 'TouchBrake');
+      bindHoldButton('touch-boost', 'TouchBoost'); bindHoldButton('touch-gas', 'TouchGas');
+      document.getElementById('touch-trick')?.addEventListener('click', (e) => { e.preventDefault(); triggerTrick(); });
+      document.getElementById('btn-play')?.addEventListener('click', (e) => { e.preventDefault(); startGame(); });
+      document.getElementById('btn-play')?.addEventListener('pointerdown', (e) => { e.preventDefault(); startGame(); });
+      document.getElementById('btn-open-garage-start')?.addEventListener('click', (e) => { e.preventDefault(); openGarage(); });
+      document.getElementById('btn-close-garage')?.addEventListener('click', (e) => { e.preventDefault(); closeGarage(); });
+      document.getElementById('btn-redeem-code')?.addEventListener('click', (e) => { e.preventDefault(); redeemPromoCode(); });
+      document.getElementById('btn-share')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); shareGame(); });
+      document.getElementById('btn-share-app')?.addEventListener('click', (e) => { e.preventDefault(); shareGame(); });
+      document.getElementById('btn-copy-share-link')?.addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const input = document.getElementById('share-url-input');
+        copyTextReliable((input && input.value) || getCleanShareUrl());
+        showShareToast('Link gekopieerd!');
+      });
+      document.getElementById('btn-close-share-modal')?.addEventListener('click', (e) => { e.preventDefault(); closeShareModal(); });
+      document.getElementById('btn-open-garage-hud')?.addEventListener('click', (e) => { e.preventDefault(); openGarage(); });
+      document.getElementById('btn-retry-wasted')?.addEventListener('click', (e) => { e.preventDefault(); startGame(); });
+      document.getElementById('btn-open-garage-wasted')?.addEventListener('click', (e) => { e.preventDefault(); openGarage(); });
+      document.getElementById('btn-menu-wasted')?.addEventListener('click', (e) => { e.preventDefault(); showStartMenu(true); });
+      document.getElementById('btn-next-level-play')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        save.selectedLevel = Math.min(1000, currentLevelCfg.level + 1);
+        if (save.selectedLevel > (save.unlockedLevel || 1)) save.unlockedLevel = save.selectedLevel;
+        persistSave(); startGame();
+      });
+      document.getElementById('btn-level-complete-menu')?.addEventListener('click', (e) => { e.preventDefault(); showStartMenu(false); });
+      document.getElementById('level-input')?.addEventListener('change', (e) => {
+        const val = Math.max(1, Math.min(1000, parseInt(e.target.value, 10) || 1));
+        save.selectedLevel = val; if (val > (save.unlockedLevel || 1)) save.unlockedLevel = val;
+        persistSave(); applyLevelTheme();
+      });
+      document.getElementById('btn-prev-level')?.addEventListener('click', () => {
+        save.selectedLevel = Math.max(1, (save.selectedLevel || 1) - 1);
+        persistSave(); applyLevelTheme();
+      });
+      document.getElementById('btn-next-level')?.addEventListener('click', () => {
+        save.selectedLevel = Math.min(1000, (save.selectedLevel || 1) + 1);
+        if (save.selectedLevel > (save.unlockedLevel || 1)) save.unlockedLevel = save.selectedLevel;
+        persistSave(); applyLevelTheme();
+      });
+      document.getElementById('promo-code-input')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); redeemPromoCode(); }
+      });
+      document.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+        if (!btn || !btn.id) return;
+        if (btn.id === 'btn-buy-hyperx') { e.preventDefault(); buyHyperX(); }
+        else if (btn.id === 'btn-up-motor') { e.preventDefault(); buyUpgrade('motor'); }
+        else if (btn.id === 'btn-up-battery') { e.preventDefault(); buyUpgrade('battery'); }
+        else if (btn.id === 'btn-up-suspension') { e.preventDefault(); buyUpgrade('suspension'); }
+        else if (btn.id === 'btn-up-gyro') { e.preventDefault(); buyUpgrade('gyro'); }
+      });
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        try {
+          const safeNow = typeof now === 'number' && !Number.isNaN(now) ? now : performance.now();
+          const dt = Math.min(0.05, Math.max(0.001, (safeNow - (lastTime || safeNow)) / 1000 || 0.016));
+          lastTime = safeNow;
+
+          if (mode === 'play' && !isPaused && !isWasted) {
+            const sc = getEquippedScooter();
+            const motorLvl = Number(save.upgrades.motor || 1);
+            const batteryLvl = Number(save.upgrades.battery || 1);
+            const gyroLvl = Number(save.upgrades.gyro || 1);
+
+            const wantGas = Boolean(keys['KeyW'] || keys['ArrowUp'] || keys['TouchGas']);
+            isBraking = Boolean(keys['KeyS'] || keys['ArrowDown'] || keys['TouchBrake']);
+            const wantLeft = Boolean(keys['KeyA'] || keys['ArrowLeft'] || keys['TouchLeft']);
+            const wantRight = Boolean(keys['KeyD'] || keys['ArrowRight'] || keys['TouchRight']);
+            const wantBoost = Boolean(keys['ShiftLeft'] || keys['ShiftRight'] || keys['TouchBoost']);
+            const wantWheelie = Boolean(keys['KeyE'] || keys['TouchWheelie']);
+
+            const rawSteer = (wantLeft ? 1 : 0) - (wantRight ? 1 : 0);
+            steerInput += (rawSteer - steerInput) * Math.min(1, dt * (5.2 + gyroLvl * 0.35));
+
+            const baseTopSpeed = (sc.topSpeed / 6.8) * (1 + (motorLvl - 1) * 0.04);
+            if (wantBoost && battery > 1 && speed > 2) {
+              isBoosting = true; battery = Math.max(0, battery - Math.max(10, 26 - (batteryLvl - 1) * 2) * dt);
+            } else {
+              isBoosting = false; battery = Math.min(100, battery + (8 + (batteryLvl - 1) * 1.5) * dt);
+            }
+
+            const activeTopSpeed = isBoosting ? baseTopSpeed * 1.38 : baseTopSpeed;
+            const accelRate = (isBoosting ? 46 : 24) * (1 + (motorLvl - 1) * 0.06);
+            if (wantGas || isBoosting) speed = Math.min(activeTopSpeed, speed + accelRate * dt);
+            else if (isBraking) speed = Math.max(0, speed - 36 * dt);
+            else speed = Math.max(0, speed - 8.5 * dt);
+
+            const steerRate = (0.72 + (gyroLvl - 1) * 0.05) * Math.min(1.05, 0.32 + speed / 26);
+            headingYaw = Math.max(-0.5, Math.min(0.5, headingYaw + steerInput * steerRate * dt));
+            if (Math.abs(rawSteer) < 0.05) headingYaw *= Math.pow(0.28, dt);
+
+            posX += Math.sin(headingYaw) * speed * dt;
+            posZ += Math.cos(headingYaw) * speed * dt;
+
+            if (Math.abs(posX) > ROAD_HALF + 0.85) { triggerWasted('Je reed van de weg af de berm in!'); return; }
+            if (posZ >= currentLevelCfg.targetDist) { triggerLevelComplete(); return; }
+
+            if (wantWheelie && speed > 4) {
+              wheeliePitch = Math.min(0.62, wheeliePitch + 1.45 * dt);
+              wheelieRewardTimer += dt;
+              if (wheeliePitch > 0.72) { triggerWasted('Je kantelde te ver achterover tijdens een wheelie!'); return; }
+              if (wheelieRewardTimer >= 1.15) {
+                wheelieRewardTimer = 0; runCoins += 10; score += 250 * combo;
+                combo = Math.min(8.0, combo + 0.25); comboTimer = 3.0;
+                playChime(740, 0.12, 'sine', 0.09);
+              }
+            } else {
+              wheeliePitch = Math.max(0, wheeliePitch - 2.3 * dt); wheelieRewardTimer = 0;
+            }
+
+            if (trickCooldown > 0) trickCooldown = Math.max(0, trickCooldown - dt);
+            if (trickSpinTimer > 0) {
+              trickSpinTimer = Math.max(0, trickSpinTimer - dt);
+              const progress = 1 - (trickSpinTimer / 0.55);
+              trickFlipAngle = Math.sin(progress * Math.PI) * 0.42;
+              riderPivot.rotation.y = progress * Math.PI * 2 * trickSpinDir;
+              riderPivot.position.y = Math.sin(progress * Math.PI) * 0.35;
+            } else {
+              trickFlipAngle = 0; riderPivot.rotation.y = steerInput * 0.22; riderPivot.position.y = 0;
+            }
+
+            if (comboTimer > 0) { comboTimer = Math.max(0, comboTimer - dt); if (comboTimer === 0) combo = 1.0; }
+            score += speed * dt * 12 * combo;
+
+            steerAngle += (steerInput * 0.36 - steerAngle) * Math.min(1, dt * 14);
+            steerPivot.rotation.y = steerAngle;
+            frontWheelSpin.rotation.x += speed * dt * 2.6;
+            rearWheel.rotation.x += speed * dt * 2.6;
+
+            boostFlame.visible = isBoosting;
+            if (isBoosting) boostFlame.scale.set(1, 0.8 + Math.sin(safeNow * 0.04) * 0.35, 1);
+            underglowMesh.visible = isBoosting || sc.id === 'hyper_x_500';
+            brakeLightMat.emissiveIntensity = isBraking ? 2.4 : 0.35;
+
+            scooterRig.position.set(posX, 0, posZ);
+            scooterRig.rotation.set(-(wheeliePitch + trickFlipAngle), headingYaw, -steerInput * 0.14);
+
+            for (const ch of chunks) {
+              if (ch.position.z + CHUNK_LEN < posZ - 25) {
+                let maxZ = 0;
+                for (const other of chunks) if (other.position.z > maxZ) maxZ = other.position.z;
+                ch.position.z = maxZ + CHUNK_LEN;
+              }
+            }
+
+            for (const obs of obstaclesArr) {
+              if (obs.vz !== 0) {
+                obs.z += obs.vz * dt;
+                if (obs.z < posZ - 35) { obs.z = posZ + 260 + Math.random() * 80; obs.nearMissed = false; }
+                else if (obs.z > posZ + 340) { obs.z = posZ - 20; obs.nearMissed = false; }
+                obs.mesh.position.set(obs.x, obs.mesh.position.y, obs.z);
+              }
+              const dx = Math.abs(posX - obs.x), dz = Math.abs(posZ - obs.z);
+              if (dx < 0.45 + obs.halfW && dz < 0.85 + obs.halfL) {
+                triggerWasted(obs.isHazard ? 'Je raakte een obstakel op de weg!' : 'Je botste tegen een auto!'); return;
+              }
+              if (!obs.nearMissed && posZ > obs.z + obs.halfL && dx < 0.45 + obs.halfW + 1.15 && dz < 6) {
+                obs.nearMissed = true; runCoins += 5; score += 150 * combo;
+                combo = Math.min(8.0, combo + 0.25); comboTimer = 3.0; playChime(920, 0.1, 'sine', 0.07);
+              }
+            }
+
+            for (const co of coinsArr) {
+              if (co.collected) continue;
+              co.mesh.rotation.y += dt * 3;
+              if (Math.abs(posX - co.x) < 1.15 && Math.abs(posZ - co.z) < 1.35) {
+                co.collected = true; co.mesh.visible = false;
+                runCoins += 3; score += 100 * combo; combo = Math.min(8.0, combo + 0.1); comboTimer = 2.5;
+                playChime(1046.5, 0.08, 'sine', 0.06);
+              }
+            }
+
+            const fovTarget = isBoosting ? 78 : 68;
+            if (Math.abs(camera.fov - fovTarget) > 0.05) { camera.fov += (fovTarget - camera.fov) * Math.min(1, dt * 8); camera.updateProjectionMatrix(); }
+            if (cameraShake > 0) cameraShake = Math.max(0, cameraShake - dt * 1.8);
+            const shakeX = isBoosting ? Math.sin(safeNow * 0.07) * 0.04 : (Math.random() - 0.5) * cameraShake;
+            const shakeY = isBoosting ? Math.cos(safeNow * 0.09) * 0.03 : (Math.random() - 0.5) * cameraShake;
+
+            camera.position.x += ((posX * 0.85 + shakeX) - camera.position.x) * Math.min(1, dt * 10);
+            camera.position.y += ((3.2 + wheeliePitch * 0.8 + shakeY) - camera.position.y) * Math.min(1, dt * 10);
+            camera.position.z += ((posZ - 6.6) - camera.position.z) * Math.min(1, dt * 18);
+            camera.lookAt(posX * 0.9, 1.35, posZ + 10);
+            updateHUD();
+          } else {
+            camera.position.x += (posX * 0.85 - camera.position.x) * Math.min(1, dt * 6);
+            camera.position.y += (3.2 - camera.position.y) * Math.min(1, dt * 6);
+            camera.position.z += ((posZ - 6.6) - camera.position.z) * Math.min(1, dt * 8);
+            camera.lookAt(posX * 0.9, 1.35, posZ + 10);
+          }
+
+          renderer.render(scene, camera);
+        } catch (err) {
+          showFatalError(err && err.message ? err.message : String(err));
+        }
+      }
+
+      function bootApp() {
+        try { initWorld(); updateGarageUI(); requestAnimationFrame(animate); }
+        catch (err) { showFatalError(err && err.message ? err.message : String(err)); }
+      }
+
+      window.addEventListener('load', bootApp);
+      if (document.readyState === 'complete' || document.readyState === 'interactive') bootApp();
+    })();
+  </script>
+</body>
+</html>
